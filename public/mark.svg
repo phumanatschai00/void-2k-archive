@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 64" fill="#f4f4f1">
+<defs>
+<linearGradient id="metal" x1="0%" x2="12%" y1="0%" y2="100%"><stop stop-color="#888"/><stop offset=".28" stop-color="#fff"/><stop offset=".6" stop-color="#aaa"/><stop offset=".7" stop-color="#fff"/><stop offset="1" stop-color="#b4b4b4"/></linearGradient>
+<path id="wing" d="M56 64Q50 41 31 36L45 44Q34 30 14 30L29 29Q18 20 2 17L19 18L0 3Q20 13 39 15L24 8Q38 10 44 9L38 4L49 11L42 12L52 18Q42 17 29 15Q42 21 48 21L56 44L50 35L51 40Q47 32 38 25L21 19L39 31Q32 29 27 28Q47 33 56 49Z"/>
+</defs>
+<g fill="url(#metal)"><use href="#wing"/><use href="#wing" transform="translate(112) scale(-1 1)"/><path d="M56 0L59 14L66 10L60 18L56 33L52 18L46 10L53 14Z"/></g></svg>
