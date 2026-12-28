@@ -74,3 +74,21 @@ summary{cursor:pointer;color:#aaa}
   .receipt *{color:black!important;border-color:#aaa!important}
   .receipt img{filter:brightness(0)}
 }
+.voucher button{flex:none;white-space:nowrap}
+.cart-controls{display:flex;align-items:center;gap:10px;margin:12px 0}
+.cart-controls select{font:13px var(--mono);padding:0 6px;width:60px;height:36px}
+.cart-controls>button{margin-left:auto;min-height:36px;min-width:30px;display:grid;place-items:center}
+.stepper,.stepper button{height:36px}
+.line-price{color:var(--fg);text-align:right;display:flex;flex-wrap:wrap;gap:6px;justify-content:end}
+.line-price del{color:var(--steel)}
+.order,.cart-item,.bill-line{overflow-wrap:anywhere;white-space:normal}
+.order small,.bill-line span{white-space:nowrap}
+.drawer .cta{height:auto;white-space:normal;padding-block:10px}
+.drawer .cta span{white-space:nowrap}
+@media(max-width:370px){
+ .cart-item{grid-template-columns:58px minmax(0,1fr)}
+ .cart-controls{gap:5px}.cart-controls select{width:52px}
+ .drawer-head,.drawer-body{padding:16px}
+ .order{font-size:11px}.drawer .cta{gap:10px;padding-inline:16px}
+}
+@media print{body:has(.receipt){overflow:visible}.cover,.drawer,.drawer-body{display:block;animation:none}.receipt{gap:16px}.bill-line{break-inside:avoid}}

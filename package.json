@@ -3,10 +3,12 @@
   "version": "1.0.0",
   "description": "Interactive showroom and local POS demonstration for a fictional Y2K outerwear label",
   "scripts": {
-    "test": "tsc --noEmit",
+    "test": "tsc --noEmit && node --test tests/transactions.mjs",
     "build": "tsc --noEmit && vite build --outDir docs",
     "start": "vite preview --outDir docs",
-    "dev": "vite"
+    "dev": "vite",
+    "test:pages": "node tests/pages.mjs && node tests/multitab.mjs",
+    "test:cloud": "node tests/cloud.mjs"
   },
   "keywords": [],
   "author": "",
@@ -30,6 +32,7 @@
     "@fontsource/ibm-plex-mono": "^6.0.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "@supabase/supabase-js": "2.121.0",
     "gsap": "^3.15.1",
     "lucide-react": "^1.96.0",
     "qrcode.react": "^4.2.0",

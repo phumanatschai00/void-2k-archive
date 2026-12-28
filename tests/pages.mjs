@@ -1,7 +1,7 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
-const url=process.env.TEST_URL||'http://localhost:3321/void-2k-archive/'
+const url=process.env.TEST_URL||'http://localhost:4173/'
 const issues=[]
 try{
  for (const width of [1440,390]){

@@ -2,7 +2,7 @@ import {useEffect,useState,type ButtonHTMLAttributes,type ReactNode} from 'react
 import {ArrowUpRight,Check,Plus,X} from 'lucide-react'
 import {createPortal} from 'react-dom'
 import {useShop,quick,add} from './store'
-import {sizes,unit,money,type Product,type Size} from './domain'
+import {sizes,unit,money,applies,inWindow,type Product,type Size} from './domain'
 
 export function CTA({children,className='',...props}:ButtonHTMLAttributes<HTMLButtonElement>){
   return <button className={'cta '+className} onPointerMove={e=>{
@@ -15,22 +15,25 @@ export function CTA({children,className='',...props}:ButtonHTMLAttributes<HTMLBu
 export function Price({product:p}:{product:Product}){
   const promos=useShop(s=>s.promotions)
   const price=unit(p,promos)
+  const fixed=promos.some(d=>!d.code&&d.type==='Fixed'&&inWindow(d)&&applies(d,p))
   return <div className="price flex items-center gap-3">
-    {price<p.price&&<><span className="promo">{Number(((1-price/p.price)*100).toFixed(2))}% OFF</span><del>{money(p.price)}</del></>}
+    {price<p.price&&<><span className="promo">{fixed?'1 PC':Number(((1-price/p.price)*100).toFixed(2))+'% OFF'}</span><del>{money(p.price)}</del></>}
     <strong>{money(price)}</strong>
   </div>
 }
 export function Switch({options,selected,change,label}:{options:readonly string[];selected:string;change:(val:string)=>void;label:string}){
-  return <div role="group" aria-label={label} className="switch">{options.map(opt=><button key={opt} aria-pressed={selected===opt} onClick={()=>change(opt)}>{opt}</button>)}</div>
+  return <div role="group" aria-label={label} className="switch">{options.map(opt=><button type="button" key={opt} aria-pressed={selected===opt} onClick={()=>change(opt)}>{opt}</button>)}</div>
 }
 export function Buy({p}:{p:Product}){
-  const [size,select]=useState<Size>(sizes.find(s=>p.stock[s]>0)||'M')
-  const count=p.stock[size]
+  const items=useShop(s=>s.bag.items)
+  const inBag=(size:Size)=>items.find(i=>i.productId===p.id&&i.size===size)?.qty??0
+  const [size,select]=useState<Size>(sizes.find(s=>p.stock[s]>inBag(s))||sizes.find(s=>p.stock[s]>0)||'M')
+  const count=p.stock[size], maxed=count>0&&inBag(size)>=count
   const [sending,busy]=useState(false)
   return <div className="buy">
-    <div className="flex items-center justify-between micro"><span>Select size</span><span className="stock">{count>0?(count<=p.threshold?'Only '+count+' left':count+' in stock'):'Out of stock'}</span></div>
+    <div className="flex items-center justify-between micro"><span>Select size</span><span className="stock">{maxed?'All '+count+' in bag':count>0?(count<=p.threshold?'Only '+count+' left':count+' in stock'):'Out of stock'}</span></div>
     <div className="sizes">{sizes.map(s=><button key={s} aria-pressed={size===s} onClick={()=>select(s)} disabled={!p.stock[s]}>{s}<small>{p.stock[s]||'OUT'}</small></button>)}</div>
-    <CTA disabled={!count||sending} onClick={async()=>{busy(true);await add({size,productId:p.id});busy(false)}}>{count?'Add to bag':'Sold out'}<Plus/></CTA>
+    <CTA disabled={!count||maxed||sending} onClick={async()=>{busy(true);await add({size,productId:p.id});busy(false)}}>{maxed?'Limit reached':count?'Add to bag':'Sold out'}<Plus/></CTA>
   </div>
 }
 export function Drawer({title,children,onClose,center=false}:{title:string;children:ReactNode;onClose:()=>void;center?:boolean}){
@@ -43,7 +46,7 @@ export function Drawer({title,children,onClose,center=false}:{title:string;child
     const key=(e:KeyboardEvent)=>{
       if(e.key==='Escape')onClose()
       if(e.key==='Tab'){
-        const range=el.querySelectorAll<HTMLElement>('button:not(:disabled),input,select,textarea,a[href]')
+        const range=Array.from(el.querySelectorAll<HTMLElement>('button,input,select,textarea,a[href]')).filter(node=>!node.matches(':disabled')&&node.getClientRects().length)
         const first=range[0],last=range[range.length-1]
         if(e.shiftKey&&(document.activeElement===first||el===document.activeElement)){last.focus();e.preventDefault()}
         else if(!e.shiftKey&&document.activeElement===last){first.focus();e.preventDefault()}
@@ -64,12 +67,13 @@ export function Toast(){
 }
 export function ProductPhoto({p}:{p:Product}){
   const [zoom,setZoom]=useState(false)
-  return <button className={'product-photo '+(zoom?'zoom':'')} onPointerMove={e=>{
-    const b=e.currentTarget.getBoundingClientRect()
-    e.currentTarget.style.setProperty('--origin',(e.clientX-b.left)/b.width*100+'% '+(e.clientY-b.top)/b.height*100+'%')
-  }} onClick={()=>setZoom(!zoom)} aria-label="Toggle fabric zoom" aria-pressed={zoom}>
+  return <button className={'product-photo '+(zoom?'zoom':'')} onPointerDown={point} onPointerMove={point} onClick={()=>setZoom(!zoom)} aria-label="Toggle fabric zoom" aria-pressed={zoom}>
     <img src={p.image} alt={p.name}/><span className="micro">{zoom?'− Zoom out':'+ Inspect'}</span>
   </button>
+  function point(e:React.PointerEvent<HTMLButtonElement>){
+    const b=e.currentTarget.getBoundingClientRect()
+    e.currentTarget.style.setProperty('--origin',(e.clientX-b.left)/b.width*100+'% '+(e.clientY-b.top)/b.height*100+'%')
+  }
 }
 export function Specs({p}:{p:Product}){
   return <dl className="specs">{[['Material',p.weight+' GSM '+p.fabric],['Cut',p.fit],['Hood',p.trim],['Signature',p.detail],['Hardware',p.hardware]].map(([a,b])=><div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>

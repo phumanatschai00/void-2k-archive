@@ -5,3 +5,6 @@ dist
 *.log
 test-results
 test-results-*
+.vercel
+supabase/.temp
+!.env.example

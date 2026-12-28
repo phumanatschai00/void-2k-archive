@@ -2,16 +2,17 @@ import {Component,lazy,Suspense,useCallback,useEffect,useLayoutEffect,useRef,use
 import {ArrowDown,ArrowUp,ArrowUpRight,ChevronLeft,ChevronRight,Maximize,Minimize,Plus} from 'lucide-react'
 import gsap from 'gsap'
 import {ScrollTrigger} from 'gsap/ScrollTrigger'
-import {useShop,quick,set} from './store'
+import {useShop,quick,set,toast,refresh} from './store'
 import {collections,type Product} from './domain'
 import {Buy,CTA,Price,ShopLink,Specs,Switch,ProductPhoto} from './ui'
 import {ArchiveType} from './Type'
 import type {Motion} from './Scene'
 const Scene=lazy(()=>import('./Scene'))
 gsap.registerPlugin(ScrollTrigger)
-class GraphicsGuard extends Component<{children:ReactNode},{failed:boolean}>{
+class GraphicsGuard extends Component<{children:ReactNode;onError:()=>void},{failed:boolean}>{
   state={failed:false}
   static getDerivedStateFromError(){return {failed:true}}
+  componentDidCatch(){this.props.onError()}
   render(){return this.state.failed?null:this.props.children}
 }
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -25,9 +26,14 @@ function GarmentStage({duo,choose,step}:{duo:Product[];choose:(id:string)=>void;
   const [ready,done]=useState(false)
   const onReady=useCallback(()=>done(true),[])
   useEffect(()=>{
-    const canvas=document.createElement('canvas')
-    const context=canvas.getContext('webgl2')
-    if(context&&!reduced()&&duo.every(p=>!p.image.startsWith('https:'))){enable(true);context.getExtension('WEBGL_lose_context')?.loseContext()}
+    const media=matchMedia('(prefers-reduced-motion: reduce)')
+    const update=()=>{
+      if(media.matches||duo.length!==2||duo.some(p=>p.image.startsWith('https:'))){enable(false);done(false);return}
+      const context=document.createElement('canvas').getContext('webgl2')
+      if(context){enable(true);context.getExtension('WEBGL_lose_context')?.loseContext()}
+    }
+    update()
+    media.addEventListener('change',update)
     const track=(e:PointerEvent)=>{
       if(reduced()||!frame.current||scrollY>innerHeight*3)return
       motion.current.x=(e.clientX/innerWidth-.5)*2
@@ -35,14 +41,14 @@ function GarmentStage({duo,choose,step}:{duo:Product[];choose:(id:string)=>void;
       frame.current.closest<HTMLElement>('.studio')!.style.setProperty('--light',e.clientX+'px '+e.clientY+'px')
     }
     window.addEventListener('pointermove',track)
-    return ()=>window.removeEventListener('pointermove',track)
+    return ()=>{media.removeEventListener('change',update);window.removeEventListener('pointermove',track)}
   },[])
   const isPair=duo.length===2
   return <div className={'stage '+(isPair?'':'solo')} ref={frame}>
     <div className="cast"/><div className="cast second"/>
     <div className="models">
       {(!ready||!isPair)&&duo.map(p=><img className="cutout" key={p.id} src={p.image} alt={p.name}/>)}
-      {gl&&isPair&&<GraphicsGuard><Suspense fallback={null}><Scene motion={motion} images={duo.map(p=>p.image)} ready={onReady}/></Suspense></GraphicsGuard>}
+      {gl&&isPair&&<GraphicsGuard onError={()=>{done(false);enable(false)}}><Suspense fallback={null}><Scene motion={motion} images={duo.map(p=>p.image)} ready={onReady}/></Suspense></GraphicsGuard>}
     </div>
     {duo.map((p,i)=><button key={p.id} className={'hit hit'+i} aria-label={'Inspect '+p.name} onClick={()=>{choose(p.id);quick(p)}} onPointerMove={e=>{
       if(step===1||e.pointerType!=='mouse')return
@@ -73,22 +79,23 @@ function Hero({duo,active,choose}:{duo:Product[];active:Product;choose:(id:strin
   const [full,setFull]=useState(false)
   const wrap=useRef<HTMLElement>(null)
   useLayoutEffect(()=>{
-    const ctx=gsap.context(()=>{
-      if(reduced()||innerHeight<590)return
-      const tl=gsap.timeline({scrollTrigger:{trigger:wrap.current,start:'top top',end:'bottom bottom',scrub:.45},
+    const ctx=gsap.matchMedia(wrap)
+    ctx.add('(min-height: 591px) and (prefers-reduced-motion: no-preference)',()=>{
+      const tl=gsap.timeline({scrollTrigger:{trigger:wrap.current,start:'top top',end:'bottom bottom',scrub:.45,invalidateOnRefresh:true},
         onUpdate(){const t=this.progress(); changeStep(t>.66?2:t>.19?1:0)}
       })
       tl.to('.archive-title',{autoAlpha:0,yPercent:-40,duration:.26},0)
         .to('.stage',{scale:()=>innerWidth<680?1.8:2.05,yPercent:51,ease:'power2.inOut',duration:.34},0)
         .to('.stage',{scale:1,yPercent:0,duration:.34,ease:'power2.inOut'},.52)
         .to('.archive-title',{autoAlpha:.3,yPercent:0,duration:.23},.77)
-    },wrap)
+      return ()=>changeStep(0)
+    })
     const listener=()=>setFull(!!document.fullscreenElement)
     document.addEventListener('fullscreenchange',listener)
     return ()=>{ctx.revert();document.removeEventListener('fullscreenchange',listener)}
   },[])
   function next(){
-    if(reduced()||innerHeight<590||step===2)return jump('lookbook')
+    if(reduced()||innerHeight<591||step===2)return jump('lookbook')
     const node=wrap.current!
     window.scrollTo({top:node.offsetTop+(node.offsetHeight-innerHeight)*(step===0?.41:1),behavior:'smooth'})
   }
@@ -102,7 +109,7 @@ function Hero({duo,active,choose}:{duo:Product[];active:Product;choose:(id:strin
         <div className="stage-actions">
           <button className="explore micro" onClick={next}><ArrowDown/>{step===0?'Scroll to explore':step===1?'Garment details':'View lookbook'}</button>
           <div className="selector">{duo.map(p=><button key={p.id} aria-pressed={active.id===p.id} onClick={()=>choose(p.id)}>{p.collection}</button>)}</div>
-          {document.fullscreenEnabled&&<button className="full" title={full?'Exit fullscreen':'Fullscreen'} aria-label={full?'Exit fullscreen':'Fullscreen'} onClick={()=>full?document.exitFullscreen():document.documentElement.requestFullscreen()}>{full?<Minimize/>:<Maximize/>}</button>}
+          {document.fullscreenEnabled&&<button className="full" title={full?'Exit fullscreen':'Fullscreen'} aria-label={full?'Exit fullscreen':'Fullscreen'} onClick={async()=>{try{await (full?document.exitFullscreen():document.documentElement.requestFullscreen())}catch{toast('Fullscreen is unavailable in this browser.')}}}>{full?<Minimize/>:<Maximize/>}</button>}
         </div>
       </div>
       <div className="product-bar">
@@ -148,16 +155,17 @@ function Collection({products}:{products:Product[]}){
   </section>
 }
 export function Storefront(){
-  const {products,loaded,me}=useShop()
+  const {products,loaded,me,problem}=useShop()
   const [id,choose]=useState('')
   const duo=collections.flatMap(c=>products.find(p=>p.collection===c)??[])
   const active=duo.find(p=>p.id===id)??duo[0]
+  if(!loaded&&problem)return <div className="splash"><div className="stack text-center p-5"><h3>Store unavailable</h3><p className="copy">{problem}</p><CTA onClick={()=>void refresh()}>Retry</CTA></div></div>
   if(!loaded)return <div className="splash"><img src="./mark.svg" alt="VOID"/></div>
   return <>
     {active&&<><Hero {...{duo,active,choose}}/><Lookbook {...{duo,active,choose}}/></>}
     <Collection products={products}/>
     <footer className="flex flex-wrap items-center justify-between gap-5 micro"><span>© VOID // 2K Archive · Concept demo</span>
-      <button onClick={()=>me?.role==='Admin'?set({admin:true}):set({panel:me?'account':'login'})}>{me&&me.role!=='Admin'?'My account':'Admin POS'} <ArrowUpRight className="inline" size={15}/></button>
-      <button onClick={()=>window.scrollTo({top:0,behavior:'smooth'})}>Back to top <ArrowUp size={16} className="inline"/></button></footer>
+      <button onClick={()=>me?.role==='Admin'?set({admin:true}):set({panel:me?'account':'login',adminLogin:!me})}>{me&&me.role!=='Admin'?'My account':'Admin POS'} <ArrowUpRight className="inline" size={15}/></button>
+      <button onClick={()=>window.scrollTo({top:0,behavior:reduced()?'instant':'smooth'})}>Back to top <ArrowUp size={16} className="inline"/></button></footer>
   </>
 }

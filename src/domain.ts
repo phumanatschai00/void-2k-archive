@@ -39,7 +39,7 @@ export type Line = CartItem & Pick<Product,'sku'|'name'|'price'> & {net:number}
 export interface Discount {name:string;amount:number}
 export interface Summary {lines:Line[];discounts:Discount[];subtotal:number;total:number;voucherValid:boolean}
 export interface POSTransaction extends Summary {
-  id:string; time:string; member:Pick<Member,'id'|'email'|'name'>; channel:Channel; reference:string
+  id:string; time:string; member:Pick<Member,'id'|'email'|'name'>; channel:Channel; reference:string; cash?:number; change?:number
 }
 export interface Snapshot {
   products:Product[];promotions:Promotion[];members:Member[];orders:POSTransaction[]
@@ -83,4 +83,4 @@ export function quote(products:Product[],promos:Promotion[],bag:Bag,time=Date.no
 export function unit(p:Product,promos:Promotion[]) {
   return quote([p],promos,{items:[{productId:p.id,size:'S',qty:1}],voucher:''}).total
 }
-export const fingerprint=(s:Summary)=>JSON.stringify([s.lines,s.discounts,s.total])
+export const fingerprint=(s:Summary)=>JSON.stringify([s.lines.map(l=>[l.productId,l.size,l.qty,l.sku,l.name,l.price,l.net]),s.discounts.map(d=>[d.name,d.amount]),s.total])
